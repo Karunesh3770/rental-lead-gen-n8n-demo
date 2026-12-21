@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HavenStay · Lead automation demo (n8n)</title>
+<style>
+  :root {
+    --bg: #f7f5f2; --card: #ffffff; --ink: #1f1d1a; --muted: #6b665f; --line: #e6e1da;
+    --accent: #c4552d; --accent-ink: #ffffff; --accent-soft: #fbeee8;
+    --hot: #c4552d; --hot-bg: #fbeee8; --warm: #a86b0c; --warm-bg: #fbf1dc;
+    --cold: #4f5b66; --cold-bg: #eef1f4; --wait: #5b4fb0; --wait-bg: #efedfb;
+    --ok: #1d8a5a; --err: #c0392b; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 28px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -0.01em; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; color: #fff; font-size: 16px; }
+  .tag { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); padding: 3px 10px; border-radius: 99px; }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #bbb; }
+  .dot.ok { background: var(--ok); } .dot.err { background: var(--err); }
+  .linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; padding: 0; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 28px 40px; display: grid; grid-template-columns: minmax(360px, 440px) 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } header { flex-wrap: wrap; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 16px; margin: 0 0 14px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+  .seg button { border: 0; background: none; padding: 9px; border-radius: 7px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  label span.hint { font-weight: 400; color: var(--muted); }
+  input, select { width: 100%; margin-top: 5px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; font: inherit; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .err-msg { color: var(--err); font-size: 13px; min-height: 18px; margin: 2px 0 8px; }
+  .primary { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; align-items: center; }
+  .quick span { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .chip { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 5px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .pipeline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+  .step { font-size: 12.5px; font-weight: 600; padding: 7px 11px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); transition: all .25s; }
+  .step.lit { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .arrow { color: #c9c2b8; font-size: 13px; }
+  .result { display: none; }
+  .result.show { display: block; }
+  .res-top { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+  .ring { --p: 0; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--rc, var(--accent)) calc(var(--p) * 1%), var(--bg) 0); flex: none; }
+  .ring div { width: 66px; height: 66px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 22px; font-weight: 800; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
+  .t-hot { color: var(--hot); background: var(--hot-bg); } .t-warm { color: var(--warm); background: var(--warm-bg); }
+  .t-cold { color: var(--cold); background: var(--cold-bg); } .t-waitlist { color: var(--wait); background: var(--wait-bg); }
+  .res-name { font-size: 18px; font-weight: 700; margin: 4px 0 2px; }
+  .res-status { color: var(--muted); font-size: 14px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .cols, .grid2 { grid-template-columns: 1fr; } }
+  .box { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+  .box h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .box ul { margin: 0; padding-left: 18px; font-size: 14px; }
+  .box li { margin: 3px 0; }
+  .timing { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
+  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile { border-radius: 12px; padding: 14px; border: 1px solid var(--line); background: var(--card); }
+  .tile .n { font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .tile .l { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .tile.hot .n { color: var(--hot); } .tile.warm .n { color: var(--warm); } .tile.cold .n { color: var(--cold); } .tile.waitlist .n { color: var(--wait); }
+  .dash-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .dash-head h2 { margin: 0; }
+  .ghost { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .ghost:hover { border-color: var(--err); color: var(--err); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.num { text-align: right; font-weight: 700; }
+  th.num { text-align: right; }
+  .small { font-size: 12.5px; color: var(--muted); }
+  tr.new { animation: flash 2s ease-out; }
+  @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .banner { display: none; margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; background: #fdf0ee; color: #8a2d20; font-size: 14px; border: 1px solid #f3cfc8; }
+  .banner.show { display: block; }
+  .banner code { background: rgba(0,0,0,.05); padding: 1px 5px; border-radius: 4px; }
+  dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; width: min(440px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.3); }
+  .row-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 0 20px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">⌂</div>HavenStay <span class="tag">Demo · lead automation with n8n</span></div>
+  <div class="conn"><span class="dot" id="dot"></span><span id="connText">Connecting to n8n…</span> · <button class="linkbtn" id="openSettings">Settings</button></div>
+</header>
+
+<main>
+  <section>
+    <div class="card" style="margin-bottom:24px">
+      <h1>Furnished homes, zero brokerage.</h1>
+      <p class="sub">Tell us what you need. Our automation scores your request and routes it to the right team in seconds.</p>
+
+      <div class="seg" role="tablist">
+        <button type="button" class="on" data-type="tenant">I'm looking for a home</button>
+        <button type="button" data-type="landlord">I own a property</button>
+      </div>
+
+      <div class="quick"><span>Quick fill:</span>
+        <button class="chip" data-fill="hotTenant">Hot tenant</button>
+        <button class="chip" data-fill="warmTenant">Warm tenant</button>
+        <button class="chip" data-fill="coldTenant">Cold tenant</button>
+        <button class="chip" data-fill="hotOwner">Hot owner</button>
+        <button class="chip" data-fill="waitlist">Other city</button>
+      </div>
+
+      <form id="form" novalidate>
+        <div class="grid2">
+          <label>Full name<input name="name" autocomplete="off" required></label>
+          <label>Phone<input name="phone" autocomplete="off" placeholder="98450 12345" required></label>
+        </div>
+        <label>Email<input name="email" type="email" autocomplete="off" required></label>
+        <div class="grid2">
+          <label>City
+            <select name="city" required>
+              <option>Bengaluru</option><option>Mumbai</option><option>Gurugram</option>
+              <option>Pune</option><option>Hyderabad</option><option>Chennai</option>
+            </select>
+          </label>
+          <label>Locality<input name="locality" list="areas" autocomplete="off" required></label>
+          <datalist id="areas">
+            <option>Koramangala</option><option>HSR Layout</option><option>Indiranagar</option><option>Bellandur</option>
+            <option>Whitefield</option><option>Electronic City</option><option>Andheri</option><option>Bandra</option>
+            <option>Powai</option><option>Thane</option><option>Golf Course Road</option><option>Sohna Road</option>
+          </datalist>
+        </div>
+        <div class="grid2" id="tenantFields">
+          <label>Monthly budget (₹)<input name="budget" type="number" min="0" step="1000"></label>
+          <label>Move-in date<input name="move_in_date" type="date"></label>
+        </div>
+        <div class="grid2" id="ownerFields" hidden>
+          <label>Home size
+            <select name="bhk"><option value="1">1 BHK</option><option value="2">2 BHK</option><option value="3" selected>3 BHK</option><option value="4">4 BHK</option></select>
+          </label>
+          <label>Available from<input name="available_from" type="date"></label>
+        </div>
+        <label>How did you hear about us?
+          <select name="source"><option>Website</option><option>Instagram ad</option><option>Google ad</option><option>Facebook ad</option><option>Referral</option></select>
+        </label>
+        <div class="err-msg" id="formErr"></div>
+        <button class="primary" id="submitBtn" type="submit">Get a callback</button>
+      </form>
+    </div>
+
+    <div class="card result" id="result">
+      <h2>What the automation did</h2>
+      <div class="pipeline" id="pipeline">
+        <span class="step" data-s="0">Form</span><span class="arrow">→</span>
+        <span class="step" data-s="1">n8n webhook</span><span class="arrow">→</span>
+        <span class="step" data-s="2">Score</span><span class="arrow">→</span>
+        <span class="step" data-s="3">Route</span><span class="arrow">→</span>
+        <span class="step" data-s="4">Act</span><span class="arrow">→</span>
+        <span class="step" data-s="5">CRM</span>
+      </div>
+      <div class="res-top">
+        <div class="ring" id="ring"><div id="ringNum">0</div></div>
+        <div>
+          <span class="badge" id="resTier">hot</span>
+          <div class="res-name" id="resName"></div>
+          <div class="res-status" id="resStatus"></div>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="box"><h3>Why this score</h3><ul id="resReasons"></ul></div>
+        <div class="box"><h3>Actions taken</h3><ul id="resActions"></ul></div>
+      </div>
+      <div class="timing" id="resTiming"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="banner" id="banner"></div>
+    <div class="dash-head">
+      <h2>Live sales dashboard</h2>
+      <button class="ghost" id="resetBtn">Reset demo data</button>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="n" id="cTotal">0</div><div class="l">Total leads</div></div>
+      <div class="tile hot"><div class="n" id="cHot">0</div><div class="l">Hot</div></div>
+      <div class="tile warm"><div class="n" id="cWarm">0</div><div class="l">Warm</div></div>
+      <div class="tile cold"><div class="n" id="cCold">0</div><div class="l">Cold</div></div>
+      <div class="tile waitlist"><div class="n" id="cWait">0</div><div class="l">Waitlist</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Lead</th><th>Looking for</th><th>Where</th><th class="num">Score</th><th>Tier</th><th>Next step</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">No leads yet. Submit the form or use a quick fill.</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<footer>Demo brand and sample data are fictional. Leads are scored and routed by an n8n workflow; this page only sends the form and shows the results.</footer>
+
+<dialog id="settings">
+  <h2>Settings</h2>
+  <label>n8n address<input id="baseInput" placeholder="http://localhost:5678"></label>
+  <p class="small">Where your n8n is running. The demo workflow must be active. You can also add <code>?n8n=https://your-n8n.example.com</code> to the page address.</p>
+  <div class="row-actions"><button class="ghost" id="cancelSettings">Cancel</button><button class="primary" style="width:auto;padding:8px 18px" id="saveSettings">Save</button></div>
+</dialog>
+
+<script>
+const qs = new URLSearchParams(location.search);
+if (qs.get('n8n')) localStorage.setItem('n8nBase', qs.get('n8n'));
+let BASE = (localStorage.getItem('n8nBase') || 'http://localhost:5678').replace(/\/$/, '');
+const api = p => `${BASE}/webhook/havenstay/${p}`;
+const $ = id => document.getElementById(id);
+const form = $('form');
+let leadType = 'tenant';
+let knownIds = new Set();
+let firstLoad = true;
+
+const inDays = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => n ? '₹' + Number(n).toLocaleString('en-IN') : '';
+
+function setType(t) {
+  leadType = t;
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.type === t));
+  $('tenantFields').hidden = t !== 'tenant';
+  $('ownerFields').hidden = t !== 'landlord';
+  $('submitBtn').textContent = t === 'tenant' ? 'Get a callback' : 'List my property';
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => setType(b.dataset.type));
+
+const FILLS = {
+  hotTenant:  { type: 'tenant', name: 'Aarav Mehta', phone: '98450 12345', email: 'aarav@example.com', city: 'Bengaluru', locality: 'Koramangala', budget: 35000, move_in_date: inDays(10), source: 'Instagram ad' },
+  warmTenant: { type: 'tenant', name: 'Kabir Shah', phone: '98123 45670', email: 'kabir@example.com', city: 'Mumbai', locality: 'Thane', budget: 22000, move_in_date: inDays(40), source: 'Referral' },
+  coldTenant: { type: 'tenant', name: 'Sneha Rao', phone: '98765 43210', email: 'sneha@example.com', city: 'Bengaluru', locality: 'Electronic City', budget: 18000, move_in_date: inDays(70), source: 'Website' },
+  hotOwner:   { type: 'landlord', name: 'Priya Nair', phone: '99887 76655', email: 'priya@example.com', city: 'Bengaluru', locality: 'HSR Layout', bhk: 3, available_from: inDays(3), source: 'Google ad' },
+  waitlist:   { type: 'tenant', name: 'Rohan Kulkarni', phone: '91234 56780', email: 'rohan@example.com', city: 'Pune', locality: 'Baner', budget: 30000, move_in_date: inDays(20), source: 'Google ad' }
+};
+document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => {
+  const f = FILLS[b.dataset.fill];
+  setType(f.type);
+  for (const [k, v] of Object.entries(f)) if (form.elements[k]) form.elements[k].value = v;
+  $('formErr').textContent = '';
+});
+form.addEventListener('input', () => { $('formErr').textContent = ''; });
+
+function validate(d) {
+  if (!d.name) return 'Enter a name.';
+  if (!d.phone) return 'Enter a phone number.';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return 'Enter a valid email.';
+  if (!d.locality) return 'Enter a locality.';
+  if (leadType === 'tenant' && (!d.budget || !d.move_in_date)) return 'Enter a budget and move-in date.';
+  if (leadType === 'landlord' && !d.available_from) return 'Enter when the home is available.';
+  return '';
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function animate(upTo) {
+  for (let i = 0; i <= upTo; i++) { document.querySelector(`.step[data-s="${i}"]`).classList.add('lit'); await sleep(170); }
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(form));
+  const d = { lead_type: leadType, name: fd.name.trim(), phone: fd.phone.trim(), email: fd.email.trim(), city: fd.city, locality: fd.locality.trim(), source: fd.source };
+  if (leadType === 'tenant') { d.budget = Number(fd.budget) || 0; d.move_in_date = fd.move_in_date; }
+  else { d.bhk = Number(fd.bhk); d.available_from = fd.available_from; }
+  const err = validate(d);
+  if (err) { $('formErr').textContent = err; return; }
+
+  $('submitBtn').disabled = true;
+  $('result').classList.add('show');
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('lit'));
+  const anim = animate(1);
+  const t0 = performance.now();
+  try {
+    const res = await fetch(api('lead'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    if (!res.ok) throw new Error('n8n answered ' + res.status);
+    const out = await res.json();
+    const ms = Math.round(performance.now() - t0);
+    await anim; await animate(5);
+    showResult(out.lead, ms);
+    loadLeads();
+  } catch (ex) {
+    await anim;
+    $('formErr').textContent = 'Could not reach the n8n workflow. Check that n8n is running and the demo workflow is active.';
+    setConn(false, ex.message);
+  } finally { $('submitBtn').disabled = false; }
+});
+
+const TIER_COLOR = { hot: 'var(--hot)', warm: 'var(--warm)', cold: 'var(--cold)', waitlist: 'var(--wait)' };
+function showResult(l, ms) {
+  const ring = $('ring');
+  ring.style.setProperty('--rc', TIER_COLOR[l.tier]);
+  let p = 0; const target = l.score;
+  const tick = () => { p = Math.min(target, p + 4); ring.style.setProperty('--p', p); $('ringNum').textContent = p; if (p < target) requestAnimationFrame(tick); };
+  ring.style.setProperty('--p', 0); tick();
+  $('resTier').className = 'badge t-' + l.tier; $('resTier').textContent = l.tier;
+  $('resName').textContent = `${l.name} · ${l.lead_type === 'tenant' ? 'Tenant' : 'Property owner'}`;
+  $('resStatus').textContent = l.status;
+  $('resReasons').innerHTML = (l.score_reasons || '').split(', ').filter(Boolean).map(r => `<li>${esc(r)}</li>`).join('') || '<li>No points scored</li>';
+  $('resActions').innerHTML = (l.actions || []).map(a => `<li>${esc(a)}</li>`).join('');
+  $('resTiming').textContent = `Lead #${l.id} handled by n8n in ${ms} ms`;
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function setConn(ok, detail) {
+  $('dot').className = 'dot ' + (ok ? 'ok' : 'err');
+  $('connText').textContent = ok ? 'Connected to n8n' : 'n8n not reachable';
+  const b = $('banner');
+  if (ok) { b.classList.remove('show'); return; }
+  b.innerHTML = `Can't reach the demo workflow at <code>${esc(BASE)}</code>. Start n8n with <code>start-demo.ps1</code> (or check that the workflow is active), then this page reconnects by itself.`;
+  b.classList.add('show');
+}
+
+async function loadLeads() {
+  try {
+    const res = await fetch(api('leads'));
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    setConn(true);
+    $('cTotal').textContent = d.total; $('cHot').textContent = d.counts.hot || 0; $('cWarm').textContent = d.counts.warm || 0;
+    $('cCold').textContent = d.counts.cold || 0; $('cWait').textContent = d.counts.waitlist || 0;
+    if (!d.leads.length) { $('rows').innerHTML = '<tr><td colspan="6" class="empty">No leads yet. Submit the form or use a quick fill.</td></tr>'; knownIds = new Set(); return; }
+    $('rows').innerHTML = d.leads.slice(0, 50).map(l => {
+      const isNew = !firstLoad && !knownIds.has(l.id);
+      const want = l.lead_type === 'tenant' ? `Tenant · ${money(l.budget)}/mo` : `Owner · ${l.bhk} BHK`;
+      return `<tr class="${isNew ? 'new' : ''}">
+        <td><strong>${esc(l.name)}</strong><div class="small">${esc(l.source)} · ${new Date(l.received_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div></td>
+        <td>${esc(want)}</td>
+        <td>${esc(l.locality)}<div class="small">${esc(l.city)}</div></td>
+        <td class="num">${l.score}</td>
+        <td><span class="badge t-${l.tier}">${l.tier}</span></td>
+        <td class="small">${esc(l.status)}</td></tr>`;
+    }).join('');
+    knownIds = new Set(d.leads.map(l => l.id));
+    firstLoad = false;
+  } catch (e) { setConn(false, e.message); }
+}
+
+$('resetBtn').onclick = async () => {
+  if (!confirm('Clear all demo leads from n8n?')) return;
+  try { await fetch(api('reset'), { method: 'POST' }); } catch (e) {}
+  $('result').classList.remove('show');
+  loadLeads();
+};
+
+$('openSettings').onclick = () => { $('baseInput').value = BASE; $('settings').showModal(); };
+$('cancelSettings').onclick = () => $('settings').close();
+$('saveSettings').onclick = () => {
+  const v = $('baseInput').value.trim().replace(/\/$/, '');
+  if (v) { BASE = v; localStorage.setItem('n8nBase', v); }
+  $('settings').close(); firstLoad = true; loadLeads();
+};
+
+setType('tenant');
+form.elements.move_in_date.value = inDays(14);
+form.elements.available_from.value = inDays(7);
+loadLeads();
+setInterval(loadLeads, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+.n8n-runtime/
+.n8n-data/
+node_modules/
+.claude/

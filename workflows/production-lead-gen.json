@@ -1,0 +1,343 @@
+{
+  "id": "HavenStayProd001",
+  "name": "HavenStay lead gen (connect your accounts)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "havenstay-prod/lead",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "name": "New lead (form / ads)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "7a1d0c55-1a2b-4c3d-8e4f-000000000004",
+      "id": "b40d0000-0000-4000-8000-000000000016"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
+      },
+      "name": "Clean & score lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000017"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "PASTE_YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Log to CRM sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        300
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000018"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cold"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "waitlist",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Waitlist"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Route by tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        720,
+        300
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000019"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#hot-leads"
+        },
+        "text": "=:fire: *Hot {{ $json.lead_type }} lead* (score {{ $json.score }})\n*{{ $json.name }}*, {{ $json.phone }}, {{ $json.email }}\n{{ $json.locality }}, {{ $json.city }}\n{{ $json.lead_type === 'tenant' ? 'Budget Rs ' + $json.budget + ', moving ' + $json.move_in_date : $json.bhk + 'BHK, available ' + $json.available_from }}\nWhy: {{ $json.score_reasons }}\nSource: {{ $json.source }}. Call within 1 hour.",
+        "otherOptions": {}
+      },
+      "name": "Alert sales on Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        60
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000020"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.lead_type === 'tenant' ? 'Your furnished home in ' + $json.locality + ' is a call away' : 'Let us manage your ' + $json.bhk + 'BHK in ' + $json.locality }}",
+        "emailType": "text",
+        "message": "=Hi {{ $json.name.split(' ')[0] }},\n\nThanks for reaching out! {{ $json.lead_type === 'tenant' ? 'We have furnished homes in and around ' + $json.locality + ' that match your budget.' : 'Homes in ' + $json.locality + ' are in high demand with our tenants.' }} Someone from our team will call you at {{ $json.phone }} within the hour.\n\nTeam HavenStay",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Instant reply (hot)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1220,
+        60
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000021"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.lead_type === 'tenant' ? 'Homes near ' + $json.locality + ' you might like' : 'How we guarantee your rent' }}",
+        "emailType": "text",
+        "message": "=Hi {{ $json.name.split(' ')[0] }},\n\n{{ $json.lead_type === 'tenant' ? 'Here are some furnished homes with zero brokerage near ' + $json.locality + '. Reply with a good time and we will set up a visit.' : 'We handle furnishing, tenants, maintenance and rent collection, and you get a guaranteed monthly rent. Reply to book a free property visit.' }}\n\nTeam HavenStay",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Nurture email (warm)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        980,
+        220
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000022"
+    },
+    {
+      "parameters": {},
+      "name": "Cold: logged only",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        980,
+        380
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000023"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=We are coming to {{ $json.city }}",
+        "emailType": "text",
+        "message": "=Hi {{ $json.name.split(' ')[0] }},\n\nWe are not in {{ $json.city }} yet, but you are on our waitlist. We will email you as soon as we launch there.\n\nTeam HavenStay",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Waitlist email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        980,
+        540
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000024"
+    }
+  ],
+  "connections": {
+    "New lead (form / ads)": {
+      "main": [
+        [
+          {
+            "node": "Clean & score lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & score lead": {
+      "main": [
+        [
+          {
+            "node": "Log to CRM sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to CRM sheet": {
+      "main": [
+        [
+          {
+            "node": "Route by tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by tier": {
+      "main": [
+        [
+          {
+            "node": "Alert sales on Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nurture email (warm)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cold: logged only",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Waitlist email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert sales on Slack": {
+      "main": [
+        [
+          {
+            "node": "Instant reply (hot)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

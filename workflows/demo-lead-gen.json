@@ -1,0 +1,545 @@
+{
+  "id": "HavenStayDemo001",
+  "name": "HavenStay lead gen DEMO (no accounts needed)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "havenstay/lead",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "name": "Lead form submitted",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "7a1d0c55-1a2b-4c3d-8e4f-000000000001",
+      "id": "d3e00000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
+      },
+      "name": "Clean & score lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cold"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "waitlist",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Waitlist"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Route by tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        480,
+        300
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000003"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Hot: alert sales + instant reply-s",
+              "name": "status",
+              "value": "Sales will call within 1 hour",
+              "type": "string"
+            },
+            {
+              "id": "Hot: alert sales + instant reply-a",
+              "name": "actions",
+              "value": "={{ ['Slack alert posted to #hot-leads', 'Instant reply emailed to ' + $json.email, 'Callback task created: call within 1 hour'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Hot: alert sales + instant reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        60
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000004"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Warm: nurture email-s",
+              "name": "status",
+              "value": "Nurture sequence started",
+              "type": "string"
+            },
+            {
+              "id": "Warm: nurture email-a",
+              "name": "actions",
+              "value": "={{ ['Nurture email sent to ' + $json.email, 'Follow-up reminder set for 2 days'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Warm: nurture email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        220
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000005"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Cold: log only-s",
+              "name": "status",
+              "value": "Saved for later",
+              "type": "string"
+            },
+            {
+              "id": "Cold: log only-a",
+              "name": "actions",
+              "value": "={{ ['Logged to CRM, no outreach yet'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Cold: log only",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        380
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000006"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Waitlist: coming-soon email-s",
+              "name": "status",
+              "value": "Added to waitlist",
+              "type": "string"
+            },
+            {
+              "id": "Waitlist: coming-soon email-a",
+              "name": "actions",
+              "value": "={{ ['Added to ' + $json.city + ' waitlist', 'Coming-soon email sent to ' + $json.email] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Waitlist: coming-soon email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        540
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000007"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Demo CRM: keeps leads in the workflow's own storage (no database needed).\n// Only saved for live (activated) runs, not for manual test runs.\nconst store = $getWorkflowStaticData('global');\nstore.leads = store.leads || [];\nstore.seq = (store.seq || 0) + 1;\nconst lead = { id: store.seq, ...$input.first().json };\nstore.leads.unshift(lead);\nstore.leads = store.leads.slice(0, 200);\nreturn [{ json: { ok: true, lead } }];"
+      },
+      "name": "Save to demo CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000008"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "Send result to page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        300
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000009"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "havenstay/leads",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "name": "Dashboard asks for leads",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        780
+      ],
+      "webhookId": "7a1d0c55-1a2b-4c3d-8e4f-000000000002",
+      "id": "d3e00000-0000-4000-8000-000000000010"
+    },
+    {
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst leads = store.leads || [];\nconst counts = { hot: 0, warm: 0, cold: 0, waitlist: 0 };\nleads.forEach(l => { counts[l.tier] = (counts[l.tier] || 0) + 1; });\nreturn [{ json: { ok: true, total: leads.length, counts, leads } }];"
+      },
+      "name": "Read demo CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        780
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000011"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "Send leads to dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        780
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000012"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "havenstay/reset",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "name": "Reset demo",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        960
+      ],
+      "webhookId": "7a1d0c55-1a2b-4c3d-8e4f-000000000003",
+      "id": "d3e00000-0000-4000-8000-000000000013"
+    },
+    {
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nstore.leads = [];\nstore.seq = 0;\nreturn [{ json: { ok: true, cleared: true } }];"
+      },
+      "name": "Clear demo CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        960
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000014"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "Confirm reset",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        960
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000015"
+    }
+  ],
+  "connections": {
+    "Lead form submitted": {
+      "main": [
+        [
+          {
+            "node": "Clean & score lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & score lead": {
+      "main": [
+        [
+          {
+            "node": "Route by tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by tier": {
+      "main": [
+        [
+          {
+            "node": "Hot: alert sales + instant reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Warm: nurture email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cold: log only",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Waitlist: coming-soon email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot: alert sales + instant reply": {
+      "main": [
+        [
+          {
+            "node": "Save to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warm: nurture email": {
+      "main": [
+        [
+          {
+            "node": "Save to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cold: log only": {
+      "main": [
+        [
+          {
+            "node": "Save to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Waitlist: coming-soon email": {
+      "main": [
+        [
+          {
+            "node": "Save to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to demo CRM": {
+      "main": [
+        [
+          {
+            "node": "Send result to page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dashboard asks for leads": {
+      "main": [
+        [
+          {
+            "node": "Read demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo CRM": {
+      "main": [
+        [
+          {
+            "node": "Send leads to dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reset demo": {
+      "main": [
+        [
+          {
+            "node": "Clear demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear demo CRM": {
+      "main": [
+        [
+          {
+            "node": "Confirm reset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
