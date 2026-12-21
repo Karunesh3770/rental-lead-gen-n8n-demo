@@ -18,11 +18,11 @@
         300
       ],
       "webhookId": "7a1d0c55-1a2b-4c3d-8e4f-000000000004",
-      "id": "b40d0000-0000-4000-8000-000000000016"
+      "id": "b40d0000-0000-4000-8000-000000000033"
     },
     {
       "parameters": {
-        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
+        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', lead_key: raw.lead_key || '', source_url: raw.source_url || '',\n    score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
       },
       "name": "Clean & score lead",
       "type": "n8n-nodes-base.code",
@@ -31,7 +31,7 @@
         240,
         300
       ],
-      "id": "b40d0000-0000-4000-8000-000000000017"
+      "id": "b40d0000-0000-4000-8000-000000000034"
     },
     {
       "parameters": {
@@ -61,7 +61,7 @@
         480,
         300
       ],
-      "id": "b40d0000-0000-4000-8000-000000000018"
+      "id": "b40d0000-0000-4000-8000-000000000035"
     },
     {
       "parameters": {
@@ -166,7 +166,7 @@
         720,
         300
       ],
-      "id": "b40d0000-0000-4000-8000-000000000019"
+      "id": "b40d0000-0000-4000-8000-000000000036"
     },
     {
       "parameters": {
@@ -186,7 +186,7 @@
         980,
         60
       ],
-      "id": "b40d0000-0000-4000-8000-000000000020"
+      "id": "b40d0000-0000-4000-8000-000000000037"
     },
     {
       "parameters": {
@@ -205,7 +205,7 @@
         1220,
         60
       ],
-      "id": "b40d0000-0000-4000-8000-000000000021"
+      "id": "b40d0000-0000-4000-8000-000000000038"
     },
     {
       "parameters": {
@@ -224,7 +224,7 @@
         980,
         220
       ],
-      "id": "b40d0000-0000-4000-8000-000000000022"
+      "id": "b40d0000-0000-4000-8000-000000000039"
     },
     {
       "parameters": {},
@@ -235,7 +235,7 @@
         980,
         380
       ],
-      "id": "b40d0000-0000-4000-8000-000000000023"
+      "id": "b40d0000-0000-4000-8000-000000000040"
     },
     {
       "parameters": {
@@ -254,7 +254,399 @@
         980,
         540
       ],
-      "id": "b40d0000-0000-4000-8000-000000000024"
+      "id": "b40d0000-0000-4000-8000-000000000041"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000042"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Pick source page0",
+              "name": "url",
+              "value": "PASTE_A_PAGE_YOU_ARE_ALLOWED_TO_SCRAPE",
+              "type": "string"
+            },
+            {
+              "id": "Pick source page1",
+              "name": "source_name",
+              "value": "Partner listings",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Pick source page",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000043"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Fetch listings page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000044"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "data",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "cards",
+              "cssSelector": ".listing",
+              "returnValue": "html",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Find listing cards",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000045"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "cards",
+        "options": {}
+      },
+      "name": "One item per listing",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        960,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000046"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "cards",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "lid",
+              "cssSelector": ".lid",
+              "returnValue": "text"
+            },
+            {
+              "key": "kind",
+              "cssSelector": ".kind",
+              "returnValue": "text"
+            },
+            {
+              "key": "title",
+              "cssSelector": ".title",
+              "returnValue": "text"
+            },
+            {
+              "key": "city",
+              "cssSelector": ".city",
+              "returnValue": "text"
+            },
+            {
+              "key": "locality",
+              "cssSelector": ".locality",
+              "returnValue": "text"
+            },
+            {
+              "key": "price",
+              "cssSelector": ".price",
+              "returnValue": "text"
+            },
+            {
+              "key": "bhk",
+              "cssSelector": ".bhk",
+              "returnValue": "text"
+            },
+            {
+              "key": "when",
+              "cssSelector": ".when",
+              "returnValue": "text"
+            },
+            {
+              "key": "name",
+              "cssSelector": ".name",
+              "returnValue": "text"
+            },
+            {
+              "key": "phone",
+              "cssSelector": ".phone",
+              "returnValue": "text"
+            },
+            {
+              "key": "email",
+              "cssSelector": ".email",
+              "returnValue": "text"
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "name": "Read listing fields",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000047"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns one scraped listing into a lead.\n// Owner posts become landlord leads, \"looking for home\" posts become tenant leads.\nconst page = $('Pick source page').first().json;\nconst day = 86400000;\nreturn $input.all().map(item => {\n  const f = item.json;\n  const days = /now/i.test(f.when) ? 0 : parseInt((String(f.when).match(/\\d+/) || ['0'])[0], 10);\n  const date = new Date(Date.now() + days * day).toISOString().slice(0, 10);\n  const amount = Number(String(f.price).replace(/[^\\d]/g, '')) || 0;\n  const owner = /owner/i.test(f.kind);\n  return { json: {\n    lead_type: owner ? 'landlord' : 'tenant',\n    name: f.name, phone: f.phone, email: f.email, city: f.city, locality: f.locality,\n    budget: owner ? '' : amount, move_in_date: owner ? '' : date,\n    bhk: parseInt(f.bhk, 10) || '', available_from: owner ? date : '',\n    source: 'Scraped: ' + page.source_name, lead_key: f.lid, source_url: page.url, title: f.title\n  }};\n});"
+      },
+      "name": "Map to lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000048"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Remembers listing IDs between runs so each listing is added and alerted only once.\nconst store = $getWorkflowStaticData('global');\nstore.seen_keys = store.seen_keys || [];\nconst seen = new Set(store.seen_keys);\nconst fresh = $input.all().filter(i => !seen.has(i.json.lead_key));\nfresh.forEach(i => seen.add(i.json.lead_key));\nstore.seen_keys = [...seen].slice(-5000);\nreturn fresh;"
+      },
+      "name": "Skip already seen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000049"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', lead_key: raw.lead_key || '', source_url: raw.source_url || '',\n    score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
+      },
+      "name": "Clean & score lead (scraped)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000050"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "PASTE_YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "lead_key"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Add or update in CRM sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2160,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000051"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cold"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "waitlist",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Waitlist"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Categorize lead",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        2400,
+        900
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000052"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#hot-leads"
+        },
+        "text": "=:mag: *Hot {{ $json.lead_type === 'landlord' ? 'owner' : 'tenant' }} lead found on {{ $json.source.replace('Scraped: ', '') }}* (score {{ $json.score }})\n*{{ $json.name }}*, {{ $json.phone }}\n{{ $json.locality }}, {{ $json.city }}\nWhy: {{ $json.score_reasons }}\nListing: {{ $json.source_url }}\nAdded to the CRM sheet. Please review and call today.",
+        "otherOptions": {}
+      },
+      "name": "Alert sales: hot scraped lead",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2660,
+        760
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000053"
+    },
+    {
+      "parameters": {},
+      "name": "Kept in CRM sheet",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        1000
+      ],
+      "id": "b40d0000-0000-4000-8000-000000000054"
     }
   ],
   "connections": {
@@ -328,6 +720,148 @@
         [
           {
             "node": "Instant reply (hot)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Pick source page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick source page": {
+      "main": [
+        [
+          {
+            "node": "Fetch listings page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch listings page": {
+      "main": [
+        [
+          {
+            "node": "Find listing cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find listing cards": {
+      "main": [
+        [
+          {
+            "node": "One item per listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per listing": {
+      "main": [
+        [
+          {
+            "node": "Read listing fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read listing fields": {
+      "main": [
+        [
+          {
+            "node": "Map to lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map to lead": {
+      "main": [
+        [
+          {
+            "node": "Skip already seen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip already seen": {
+      "main": [
+        [
+          {
+            "node": "Clean & score lead (scraped)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & score lead (scraped)": {
+      "main": [
+        [
+          {
+            "node": "Add or update in CRM sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add or update in CRM sheet": {
+      "main": [
+        [
+          {
+            "node": "Categorize lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Categorize lead": {
+      "main": [
+        [
+          {
+            "node": "Alert sales: hot scraped lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kept in CRM sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kept in CRM sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kept in CRM sheet",
             "type": "main",
             "index": 0
           }

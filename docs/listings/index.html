@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RentBoard (demo) · Rental listings and requirements</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f2f5f9; color: #1b2430; }
+  header { background: #1d4e89; color: #fff; padding: 16px 28px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header b { font-size: 21px; letter-spacing: -0.01em; }
+  header span { opacity: .85; font-size: 14px; }
+  .note { max-width: 1100px; margin: 18px auto 0; padding: 10px 14px; background: #fff7e0; border: 1px solid #f0dca0; border-radius: 8px; font-size: 13.5px; color: #6a5414; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .listing { background: #fff; border: 1px solid #dde4ee; border-radius: 12px; padding: 16px 18px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .kind { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 9px; border-radius: 99px; }
+  .kind.owner { background: #e3f1e8; color: #1f6b3a; } .kind.seeker { background: #e6eefa; color: #1d4e89; }
+  .lid { font-size: 12px; color: #7a8696; }
+  .title { font-size: 16.5px; margin: 4px 0 2px; }
+  .where { color: #4b5768; margin: 0 0 8px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin: 0 0 6px; }
+  .price { font-weight: 700; margin: 0; }
+  .bhk, .when { margin: 0; color: #4b5768; }
+  .contact { margin: 10px 0 0; padding-top: 10px; border-top: 1px dashed #dde4ee; font-size: 13.5px; color: #4b5768; }
+  .name { font-weight: 600; color: #1b2430; }
+</style>
+</head>
+<body>
+<header><b>RentBoard</b><span>Homes for rent and rental requirements · Demo site</span></header>
+<p class="note">This is a demo site with fictional listings and contact details. It exists only so the n8n scraper in this project has a page it is allowed to scrape.</p>
+<main>
+
+<article class="listing">
+  <div class="top"><span class="kind owner">Owner</span><span class="lid">RB-1001</span></div>
+  <h3 class="title">Spacious 3 BHK, semi-furnished, near 27th Main</h3>
+  <p class="where"><span class="locality">HSR Layout</span>, <span class="city">Bengaluru</span></p>
+  <div class="row"><p class="price">₹52,000 / month</p><p class="bhk">3 BHK</p><p class="when">Available now</p></div>
+  <p class="contact">Contact <span class="name">Vikram Iyer</span> · <span class="phone">98860 11223</span> · <span class="email">vikram.iyer@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind seeker">Looking for home</span><span class="lid">RB-2001</span></div>
+  <h3 class="title">Working professional needs 2 BHK, ready to move</h3>
+  <p class="where"><span class="locality">Koramangala</span>, <span class="city">Bengaluru</span></p>
+  <div class="row"><p class="price">Budget ₹40,000 / month</p><p class="bhk">2 BHK</p><p class="when">Moving in 7 days</p></div>
+  <p class="contact">Contact <span class="name">Nikhil Jain</span> · <span class="phone">99001 22334</span> · <span class="email">nikhil.jain@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind owner">Owner</span><span class="lid">RB-1002</span></div>
+  <h3 class="title">2 BHK with balcony, close to 100 Feet Road</h3>
+  <p class="where"><span class="locality">Indiranagar</span>, <span class="city">Bengaluru</span></p>
+  <div class="row"><p class="price">₹45,000 / month</p><p class="bhk">2 BHK</p><p class="when">Available in 20 days</p></div>
+  <p class="contact">Contact <span class="name">Meera Pillai</span> · <span class="phone">97400 55667</span> · <span class="email">meera.pillai@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind seeker">Looking for home</span><span class="lid">RB-2002</span></div>
+  <h3 class="title">Couple looking for 1 BHK near ORR</h3>
+  <p class="where"><span class="locality">Bellandur</span>, <span class="city">Bengaluru</span></p>
+  <div class="row"><p class="price">Budget ₹24,000 / month</p><p class="bhk">1 BHK</p><p class="when">Moving in 60 days</p></div>
+  <p class="contact">Contact <span class="name">Divya Shetty</span> · <span class="phone">96200 77889</span> · <span class="email">divya.shetty@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind owner">Owner</span><span class="lid">RB-1003</span></div>
+  <h3 class="title">Compact 1 BHK near Infosys gate</h3>
+  <p class="where"><span class="locality">Electronic City</span>, <span class="city">Bengaluru</span></p>
+  <div class="row"><p class="price">₹16,000 / month</p><p class="bhk">1 BHK</p><p class="when">Available in 50 days</p></div>
+  <p class="contact">Contact <span class="name">Suresh Babu</span> · <span class="phone">94480 33445</span> · <span class="email">suresh.babu@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind seeker">Looking for home</span><span class="lid">RB-2003</span></div>
+  <h3 class="title">Student needs shared room, flexible dates</h3>
+  <p class="where"><span class="locality">Whitefield</span>, <span class="city">Bengaluru</span></p>
+  <div class="row"><p class="price">Budget ₹15,000 / month</p><p class="bhk">1 BHK</p><p class="when">Moving in 90 days</p></div>
+  <p class="contact">Contact <span class="name">Arjun Das</span> · <span class="phone">12345</span> · <span class="email">arjun.das@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind owner">Owner</span><span class="lid">RB-1004</span></div>
+  <h3 class="title">1 BHK in gated society, lake view</h3>
+  <p class="where"><span class="locality">Powai</span>, <span class="city">Mumbai</span></p>
+  <div class="row"><p class="price">₹38,000 / month</p><p class="bhk">1 BHK</p><p class="when">Available in 75 days</p></div>
+  <p class="contact">Contact <span class="name">Farhan Qureshi</span> · <span class="phone">98200 44556</span> · <span class="email">farhan.q@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind seeker">Looking for home</span><span class="lid">RB-2004</span></div>
+  <h3 class="title">Relocating from Delhi, need furnished 2 BHK</h3>
+  <p class="where"><span class="locality">Andheri</span>, <span class="city">Mumbai</span></p>
+  <div class="row"><p class="price">Budget ₹32,000 / month</p><p class="bhk">2 BHK</p><p class="when">Moving in 12 days</p></div>
+  <p class="contact">Contact <span class="name">Isha Kapoor</span> · <span class="phone">98190 66778</span> · <span class="email">isha.kapoor@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind owner">Owner</span><span class="lid">RB-1005</span></div>
+  <h3 class="title">New 3 BHK near EON IT Park</h3>
+  <p class="where"><span class="locality">Kharadi</span>, <span class="city">Pune</span></p>
+  <div class="row"><p class="price">₹42,000 / month</p><p class="bhk">3 BHK</p><p class="when">Available in 10 days</p></div>
+  <p class="contact">Contact <span class="name">Sanjay Deshpande</span> · <span class="phone">98220 99001</span> · <span class="email">sanjay.d@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind seeker">Looking for home</span><span class="lid">RB-2005</span></div>
+  <h3 class="title">Need 2 BHK near Financial District</h3>
+  <p class="where"><span class="locality">Gachibowli</span>, <span class="city">Hyderabad</span></p>
+  <div class="row"><p class="price">Budget ₹35,000 / month</p><p class="bhk">2 BHK</p><p class="when">Moving in 15 days</p></div>
+  <p class="contact">Contact <span class="name">Lakshmi Reddy</span> · <span class="phone">98490 12121</span> · <span class="email">lakshmi.r@example.com</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind owner">Owner</span><span class="lid">RB-1006</span></div>
+  <h3 class="title">2 BHK, fully furnished, call only</h3>
+  <p class="where"><span class="locality">Sohna Road</span>, <span class="city">Gurugram</span></p>
+  <div class="row"><p class="price">₹38,000 / month</p><p class="bhk">2 BHK</p><p class="when">Available in 25 days</p></div>
+  <p class="contact">Contact <span class="name">Harpreet Singh</span> · <span class="phone">98110 34343</span></p>
+</article>
+
+<article class="listing">
+  <div class="top"><span class="kind seeker">Looking for home</span><span class="lid">RB-2006</span></div>
+  <h3 class="title">Looking for budget 1 BHK near station</h3>
+  <p class="where"><span class="locality">Thane</span>, <span class="city">Mumbai</span></p>
+  <div class="row"><p class="price">Budget ₹19,000 / month</p><p class="bhk">1 BHK</p><p class="when">Moving in 40 days</p></div>
+  <p class="contact">Contact <span class="name">Rahul Patil</span> · <span class="phone">97690 45454</span> · <span class="email">rahul.patil@example.com</span></p>
+</article>
+
+</main>
+</body>
+</html>

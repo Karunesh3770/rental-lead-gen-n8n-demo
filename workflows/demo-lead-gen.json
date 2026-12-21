@@ -23,7 +23,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
+        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', lead_key: raw.lead_key || '', source_url: raw.source_url || '',\n    score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
       },
       "name": "Clean & score lead",
       "type": "n8n-nodes-base.code",
@@ -261,7 +261,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Demo CRM: keeps leads in the workflow's own storage (no database needed).\n// Only saved for live (activated) runs, not for manual test runs.\nconst store = $getWorkflowStaticData('global');\nstore.leads = store.leads || [];\nstore.seq = (store.seq || 0) + 1;\nconst lead = { id: store.seq, ...$input.first().json };\nstore.leads.unshift(lead);\nstore.leads = store.leads.slice(0, 200);\nreturn [{ json: { ok: true, lead } }];"
+        "jsCode": "// Demo CRM: keeps leads in the workflow's own storage (no database needed).\n// Only saved for live (activated) runs, not for manual test runs.\nconst store = $getWorkflowStaticData('global');\nstore.leads = store.leads || [];\nconst saved = [];\nfor (const item of $input.all()) {\n  store.seq = (store.seq || 0) + 1;\n  const lead = { id: store.seq, ...item.json };\n  store.leads.unshift(lead);\n  saved.push({ json: { ok: true, lead } });\n}\nstore.leads = store.leads.slice(0, 300);\nreturn saved;"
       },
       "name": "Save to demo CRM",
       "type": "n8n-nodes-base.code",
@@ -380,6 +380,515 @@
         960
       ],
       "id": "d3e00000-0000-4000-8000-000000000015"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "havenstay/scrape",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "name": "Scrape button pressed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1240
+      ],
+      "webhookId": "7a1d0c55-1a2b-4c3d-8e4f-000000000005",
+      "id": "d3e00000-0000-4000-8000-000000000016"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Pick source page0",
+              "name": "url",
+              "value": "={{ $json.body?.url || 'https://karunesh3770.github.io/rental-lead-gen-n8n-demo/listings/' }}",
+              "type": "string"
+            },
+            {
+              "id": "Pick source page1",
+              "name": "source_name",
+              "value": "={{ $json.body?.source_name || 'RentBoard' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Pick source page",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000017"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Fetch listings page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000018"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "data",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "cards",
+              "cssSelector": ".listing",
+              "returnValue": "html",
+              "returnArray": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Find listing cards",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000019"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "cards",
+        "options": {}
+      },
+      "name": "One item per listing",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        960,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000020"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "cards",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "lid",
+              "cssSelector": ".lid",
+              "returnValue": "text"
+            },
+            {
+              "key": "kind",
+              "cssSelector": ".kind",
+              "returnValue": "text"
+            },
+            {
+              "key": "title",
+              "cssSelector": ".title",
+              "returnValue": "text"
+            },
+            {
+              "key": "city",
+              "cssSelector": ".city",
+              "returnValue": "text"
+            },
+            {
+              "key": "locality",
+              "cssSelector": ".locality",
+              "returnValue": "text"
+            },
+            {
+              "key": "price",
+              "cssSelector": ".price",
+              "returnValue": "text"
+            },
+            {
+              "key": "bhk",
+              "cssSelector": ".bhk",
+              "returnValue": "text"
+            },
+            {
+              "key": "when",
+              "cssSelector": ".when",
+              "returnValue": "text"
+            },
+            {
+              "key": "name",
+              "cssSelector": ".name",
+              "returnValue": "text"
+            },
+            {
+              "key": "phone",
+              "cssSelector": ".phone",
+              "returnValue": "text"
+            },
+            {
+              "key": "email",
+              "cssSelector": ".email",
+              "returnValue": "text"
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "name": "Read listing fields",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000021"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns one scraped listing into a lead.\n// Owner posts become landlord leads, \"looking for home\" posts become tenant leads.\nconst page = $('Pick source page').first().json;\nconst day = 86400000;\nreturn $input.all().map(item => {\n  const f = item.json;\n  const days = /now/i.test(f.when) ? 0 : parseInt((String(f.when).match(/\\d+/) || ['0'])[0], 10);\n  const date = new Date(Date.now() + days * day).toISOString().slice(0, 10);\n  const amount = Number(String(f.price).replace(/[^\\d]/g, '')) || 0;\n  const owner = /owner/i.test(f.kind);\n  return { json: {\n    lead_type: owner ? 'landlord' : 'tenant',\n    name: f.name, phone: f.phone, email: f.email, city: f.city, locality: f.locality,\n    budget: owner ? '' : amount, move_in_date: owner ? '' : date,\n    bhk: parseInt(f.bhk, 10) || '', available_from: owner ? date : '',\n    source: 'Scraped: ' + page.source_name, lead_key: f.lid, source_url: page.url, title: f.title\n  }};\n});"
+      },
+      "name": "Map to lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000022"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Drops listings already in the CRM (same listing ID or same phone number).\nconst store = $getWorkflowStaticData('global');\nconst clean = p => String(p || '').replace(/[\\s-]/g, '');\nconst seen = new Set();\n(store.leads || []).forEach(l => { if (l.lead_key) seen.add(l.lead_key); if (clean(l.phone)) seen.add(clean(l.phone)); });\n(store.seen_keys || []).forEach(k => seen.add(k));\nconst fresh = [];\nfor (const item of $input.all()) {\n  const k = item.json.lead_key, p = clean(item.json.phone);\n  if (seen.has(k) || (p && seen.has(p))) continue;\n  seen.add(k); if (p) seen.add(p);\n  fresh.push(item);\n}\nreturn fresh;"
+      },
+      "name": "Skip duplicates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        1240
+      ],
+      "alwaysOutputData": true,
+      "id": "d3e00000-0000-4000-8000-000000000023"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {},
+        "responseBody": "={{ { ok: true, found: $('Map to lead').all().length, new: $input.all().filter(i => i.json.lead_key).length, source: $('Pick source page').first().json.source_name } }}"
+      },
+      "name": "Tell page what was found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000024"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.lead_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Only new leads",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000025"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cleans each lead and scores it 0-100.\n// Accepts webhook data (JSON object or JSON text in body) or plain items.\nconst SERVED_CITIES = ['bengaluru', 'bangalore', 'mumbai', 'gurugram', 'gurgaon'];\nconst HOT_AREAS = ['koramangala', 'hsr layout', 'indiranagar', 'bellandur', 'whitefield', 'marathahalli',\n                   'andheri', 'bandra', 'powai', 'golf course road', 'sohna road', 'cyber city'];\nconst daysUntil = d => d ? Math.round((new Date(d) - Date.now()) / 86400000) : 999;\n\nreturn $input.all().map(item => {\n  let raw = item.json.body ?? item.json;\n  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }\n  const lead_type = String(raw.lead_type || 'tenant').toLowerCase().includes('land') ? 'landlord' : 'tenant';\n  const city = String(raw.city || '').trim();\n  const locality = String(raw.locality || '').trim();\n  const phone = String(raw.phone || '').replace(/[\\s-]/g, '');\n  const email = String(raw.email || '').trim().toLowerCase();\n\n  let score = 0;\n  const reasons = [];\n  const add = (pts, why) => { if (pts) { score += pts; reasons.push(why + ' +' + pts); } };\n\n  if (lead_type === 'tenant') {\n    const budget = Number(raw.budget) || 0;\n    const d = daysUntil(raw.move_in_date);\n    add(budget >= 30000 ? 30 : budget >= 20000 ? 15 : 0, 'Budget');\n    add(d <= 15 ? 30 : d <= 45 ? 15 : 0, 'Moving soon');\n  } else {\n    const bhk = Number(raw.bhk) || 0;\n    const d = daysUntil(raw.available_from);\n    add(bhk >= 2 ? 30 : 10, bhk + 'BHK home');\n    add(d <= 30 ? 30 : d <= 60 ? 15 : 0, 'Available soon');\n  }\n  add(HOT_AREAS.includes(locality.toLowerCase()) ? 20 : 0, 'High-demand area');\n  add(/^(\\+91)?[6-9]\\d{9}$/.test(phone) ? 10 : 0, 'Valid phone');\n  add(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) ? 10 : 0, 'Valid email');\n\n  const served = SERVED_CITIES.includes(city.toLowerCase());\n  const tier = !served ? 'waitlist' : score >= 70 ? 'hot' : score >= 40 ? 'warm' : 'cold';\n  if (!served) reasons.push(city + ' not served yet');\n\n  return { json: {\n    received_at: new Date().toISOString(),\n    lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,\n    budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',\n    bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',\n    source: raw.source || 'Website', lead_key: raw.lead_key || '', source_url: raw.source_url || '',\n    score, tier, score_reasons: reasons.join(', ')\n  }};\n});"
+      },
+      "name": "Clean & score lead (scraped)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000026"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "hot",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "warm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "cold",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Cold"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "waitlist",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Waitlist"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Categorize lead",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        2640,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000027"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Hot: alert sales-s",
+              "name": "status",
+              "value": "Call today",
+              "type": "string"
+            },
+            {
+              "id": "Hot: alert sales-a",
+              "name": "actions",
+              "value": "={{ ['Added to CRM as ' + ($json.lead_type === 'landlord' ? 'owner' : 'tenant') + ' lead', 'Slack alert posted to #hot-leads', 'Call task assigned to sales for today'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Hot: alert sales",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2900,
+        1000
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000028"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Warm: follow-up task-s",
+              "name": "status",
+              "value": "Follow up in 3 days",
+              "type": "string"
+            },
+            {
+              "id": "Warm: follow-up task-a",
+              "name": "actions",
+              "value": "={{ ['Added to CRM as ' + ($json.lead_type === 'landlord' ? 'owner' : 'tenant') + ' lead', 'Follow-up task set for 3 days'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Warm: follow-up task",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2900,
+        1160
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000029"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Cold: CRM only-s",
+              "name": "status",
+              "value": "Saved for later",
+              "type": "string"
+            },
+            {
+              "id": "Cold: CRM only-a",
+              "name": "actions",
+              "value": "={{ ['Added to CRM, no outreach'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Cold: CRM only",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2900,
+        1320
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000030"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Waitlist: city list-s",
+              "name": "status",
+              "value": "Waitlist",
+              "type": "string"
+            },
+            {
+              "id": "Waitlist: city list-a",
+              "name": "actions",
+              "value": "={{ ['Added to ' + $json.city + ' waitlist in CRM'] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Waitlist: city list",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2900,
+        1480
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000031"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Demo CRM: keeps leads in the workflow's own storage (no database needed).\n// Only saved for live (activated) runs, not for manual test runs.\nconst store = $getWorkflowStaticData('global');\nstore.leads = store.leads || [];\nconst saved = [];\nfor (const item of $input.all()) {\n  store.seq = (store.seq || 0) + 1;\n  const lead = { id: store.seq, ...item.json };\n  store.leads.unshift(lead);\n  saved.push({ json: { ok: true, lead } });\n}\nstore.leads = store.leads.slice(0, 300);\nreturn saved;"
+      },
+      "name": "Add to demo CRM",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3160,
+        1240
+      ],
+      "id": "d3e00000-0000-4000-8000-000000000032"
     }
   ],
   "connections": {
@@ -530,6 +1039,203 @@
         [
           {
             "node": "Confirm reset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape button pressed": {
+      "main": [
+        [
+          {
+            "node": "Pick source page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick source page": {
+      "main": [
+        [
+          {
+            "node": "Fetch listings page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch listings page": {
+      "main": [
+        [
+          {
+            "node": "Find listing cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find listing cards": {
+      "main": [
+        [
+          {
+            "node": "One item per listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per listing": {
+      "main": [
+        [
+          {
+            "node": "Read listing fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read listing fields": {
+      "main": [
+        [
+          {
+            "node": "Map to lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map to lead": {
+      "main": [
+        [
+          {
+            "node": "Skip duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip duplicates": {
+      "main": [
+        [
+          {
+            "node": "Tell page what was found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell page what was found": {
+      "main": [
+        [
+          {
+            "node": "Only new leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new leads": {
+      "main": [
+        [
+          {
+            "node": "Clean & score lead (scraped)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean & score lead (scraped)": {
+      "main": [
+        [
+          {
+            "node": "Categorize lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Categorize lead": {
+      "main": [
+        [
+          {
+            "node": "Hot: alert sales",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Warm: follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cold: CRM only",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Waitlist: city list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot: alert sales": {
+      "main": [
+        [
+          {
+            "node": "Add to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warm: follow-up task": {
+      "main": [
+        [
+          {
+            "node": "Add to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cold: CRM only": {
+      "main": [
+        [
+          {
+            "node": "Add to demo CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Waitlist: city list": {
+      "main": [
+        [
+          {
+            "node": "Add to demo CRM",
             "type": "main",
             "index": 0
           }

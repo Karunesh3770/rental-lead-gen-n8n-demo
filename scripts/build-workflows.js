@@ -53,7 +53,8 @@ return $input.all().map(item => {
     lead_type, name: String(raw.name || '').trim(), email, phone, city, locality,
     budget: raw.budget ?? '', move_in_date: raw.move_in_date ?? '',
     bhk: raw.bhk ?? '', available_from: raw.available_from ?? '',
-    source: raw.source || 'Website', score, tier, score_reasons: reasons.join(', ')
+    source: raw.source || 'Website', lead_key: raw.lead_key || '', source_url: raw.source_url || '',
+    score, tier, score_reasons: reasons.join(', ')
   }};
 });`;
 
@@ -94,11 +95,80 @@ const saveCode = `// Demo CRM: keeps leads in the workflow's own storage (no dat
 // Only saved for live (activated) runs, not for manual test runs.
 const store = $getWorkflowStaticData('global');
 store.leads = store.leads || [];
-store.seq = (store.seq || 0) + 1;
-const lead = { id: store.seq, ...$input.first().json };
-store.leads.unshift(lead);
-store.leads = store.leads.slice(0, 200);
-return [{ json: { ok: true, lead } }];`;
+const saved = [];
+for (const item of $input.all()) {
+  store.seq = (store.seq || 0) + 1;
+  const lead = { id: store.seq, ...item.json };
+  store.leads.unshift(lead);
+  saved.push({ json: { ok: true, lead } });
+}
+store.leads = store.leads.slice(0, 300);
+return saved;`;
+
+// ---------- shared scraping code ----------
+const extractFields = ['lid', 'kind', 'title', 'city', 'locality', 'price', 'bhk', 'when', 'name', 'phone', 'email']
+  .map(k => ({ key: k, cssSelector: '.' + k, returnValue: 'text' }));
+
+const mapCode = `// Turns one scraped listing into a lead.
+// Owner posts become landlord leads, "looking for home" posts become tenant leads.
+const page = $('Pick source page').first().json;
+const day = 86400000;
+return $input.all().map(item => {
+  const f = item.json;
+  const days = /now/i.test(f.when) ? 0 : parseInt((String(f.when).match(/\\d+/) || ['0'])[0], 10);
+  const date = new Date(Date.now() + days * day).toISOString().slice(0, 10);
+  const amount = Number(String(f.price).replace(/[^\\d]/g, '')) || 0;
+  const owner = /owner/i.test(f.kind);
+  return { json: {
+    lead_type: owner ? 'landlord' : 'tenant',
+    name: f.name, phone: f.phone, email: f.email, city: f.city, locality: f.locality,
+    budget: owner ? '' : amount, move_in_date: owner ? '' : date,
+    bhk: parseInt(f.bhk, 10) || '', available_from: owner ? date : '',
+    source: 'Scraped: ' + page.source_name, lead_key: f.lid, source_url: page.url, title: f.title
+  }};
+});`;
+
+const dedupeCode = `// Drops listings already in the CRM (same listing ID or same phone number).
+const store = $getWorkflowStaticData('global');
+const clean = p => String(p || '').replace(/[\\s-]/g, '');
+const seen = new Set();
+(store.leads || []).forEach(l => { if (l.lead_key) seen.add(l.lead_key); if (clean(l.phone)) seen.add(clean(l.phone)); });
+(store.seen_keys || []).forEach(k => seen.add(k));
+const fresh = [];
+for (const item of $input.all()) {
+  const k = item.json.lead_key, p = clean(item.json.phone);
+  if (seen.has(k) || (p && seen.has(p))) continue;
+  seen.add(k); if (p) seen.add(p);
+  fresh.push(item);
+}
+return fresh;`;
+
+const scrapeNodes = (prefix, y, sourceParams) => [
+  sourceParams,
+  { parameters: { url: '={{ $json.url }}', options: { response: { response: { responseFormat: 'text' } } } },
+    name: 'Fetch listings page', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [480, y] },
+  { parameters: { operation: 'extractHtmlContent', dataPropertyName: 'data',
+      extractionValues: { values: [{ key: 'cards', cssSelector: '.listing', returnValue: 'html', returnArray: true }] }, options: {} },
+    name: 'Find listing cards', type: 'n8n-nodes-base.html', typeVersion: 1.2, position: [720, y] },
+  { parameters: { fieldToSplitOut: 'cards', options: {} },
+    name: 'One item per listing', type: 'n8n-nodes-base.splitOut', typeVersion: 1, position: [960, y] },
+  { parameters: { operation: 'extractHtmlContent', dataPropertyName: 'cards',
+      extractionValues: { values: extractFields }, options: { trimValues: true, cleanUpText: true } },
+    name: 'Read listing fields', type: 'n8n-nodes-base.html', typeVersion: 1.2, position: [1200, y] },
+  code('Map to lead', mapCode, [1440, y])
+];
+const link = to => ({ main: [[{ node: to, type: 'main', index: 0 }]] });
+const scrapeLinks = {
+  'Pick source page': link('Fetch listings page'),
+  'Fetch listings page': link('Find listing cards'),
+  'Find listing cards': link('One item per listing'),
+  'One item per listing': link('Read listing fields'),
+  'Read listing fields': link('Map to lead')
+};
+const setNode = (name, pos, pairs) => ({
+  parameters: { assignments: { assignments: pairs.map(([k, v], i) => ({ id: name + i, name: k, value: v, type: 'string' })) }, options: {} },
+  name, type: 'n8n-nodes-base.set', typeVersion: 3.4, position: pos
+});
 
 const readCode = `const store = $getWorkflowStaticData('global');
 const leads = store.leads || [];
@@ -145,7 +215,32 @@ const demo = finish({
 
     webhook('Reset demo', 'POST', 'havenstay/reset', [0, 960], '7a1d0c55-1a2b-4c3d-8e4f-000000000003'),
     code('Clear demo CRM', resetCode, [240, 960]),
-    respond('Confirm reset', [480, 960])
+    respond('Confirm reset', [480, 960]),
+
+    webhook('Scrape button pressed', 'POST', 'havenstay/scrape', [0, 1240], '7a1d0c55-1a2b-4c3d-8e4f-000000000005'),
+    ...scrapeNodes('demo', 1240, setNode('Pick source page', [240, 1240], [
+      ['url', "={{ $json.body?.url || 'https://karunesh3770.github.io/rental-lead-gen-n8n-demo/listings/' }}"],
+      ['source_name', "={{ $json.body?.source_name || 'RentBoard' }}"]
+    ])),
+    { ...code('Skip duplicates', dedupeCode, [1680, 1240]), alwaysOutputData: true },
+    { parameters: { respondWith: 'json', options: {},
+        responseBody: "={{ { ok: true, found: $('Map to lead').all().length, new: $input.all().filter(i => i.json.lead_key).length, source: $('Pick source page').first().json.source_name } }}" },
+      name: 'Tell page what was found', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1.1, position: [1920, 1240] },
+    { parameters: { conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict' },
+        conditions: [{ leftValue: '={{ $json.lead_key }}', rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
+        combinator: 'and' }, options: {} },
+      name: 'Only new leads', type: 'n8n-nodes-base.filter', typeVersion: 2, position: [2160, 1240] },
+    code('Clean & score lead (scraped)', scoreCode, [2400, 1240]),
+    switchNode('Categorize lead', [2640, 1240]),
+    actions('Hot: alert sales', [2900, 1000], 'Call today',
+      "['Added to CRM as ' + ($json.lead_type === 'landlord' ? 'owner' : 'tenant') + ' lead', 'Slack alert posted to #hot-leads', 'Call task assigned to sales for today']"),
+    actions('Warm: follow-up task', [2900, 1160], 'Follow up in 3 days',
+      "['Added to CRM as ' + ($json.lead_type === 'landlord' ? 'owner' : 'tenant') + ' lead', 'Follow-up task set for 3 days']"),
+    actions('Cold: CRM only', [2900, 1320], 'Saved for later',
+      "['Added to CRM, no outreach']"),
+    actions('Waitlist: city list', [2900, 1480], 'Waitlist',
+      "['Added to ' + $json.city + ' waitlist in CRM']"),
+    code('Add to demo CRM', saveCode, [3160, 1240])
   ],
   connections: {
     'Lead form submitted': { main: [[{ node: 'Clean & score lead', type: 'main', index: 0 }]] },
@@ -164,7 +259,24 @@ const demo = finish({
     'Dashboard asks for leads': { main: [[{ node: 'Read demo CRM', type: 'main', index: 0 }]] },
     'Read demo CRM': { main: [[{ node: 'Send leads to dashboard', type: 'main', index: 0 }]] },
     'Reset demo': { main: [[{ node: 'Clear demo CRM', type: 'main', index: 0 }]] },
-    'Clear demo CRM': { main: [[{ node: 'Confirm reset', type: 'main', index: 0 }]] }
+    'Clear demo CRM': { main: [[{ node: 'Confirm reset', type: 'main', index: 0 }]] },
+    'Scrape button pressed': link('Pick source page'),
+    ...scrapeLinks,
+    'Map to lead': link('Skip duplicates'),
+    'Skip duplicates': link('Tell page what was found'),
+    'Tell page what was found': link('Only new leads'),
+    'Only new leads': link('Clean & score lead (scraped)'),
+    'Clean & score lead (scraped)': link('Categorize lead'),
+    'Categorize lead': { main: [
+      [{ node: 'Hot: alert sales', type: 'main', index: 0 }],
+      [{ node: 'Warm: follow-up task', type: 'main', index: 0 }],
+      [{ node: 'Cold: CRM only', type: 'main', index: 0 }],
+      [{ node: 'Waitlist: city list', type: 'main', index: 0 }]
+    ] },
+    'Hot: alert sales': link('Add to demo CRM'),
+    'Warm: follow-up task': link('Add to demo CRM'),
+    'Cold: CRM only': link('Add to demo CRM'),
+    'Waitlist: city list': link('Add to demo CRM')
   },
   pinData: {}, settings: { executionOrder: 'v1' }, active: false
 }, 'd3e00000');
@@ -204,7 +316,39 @@ const prod = finish({
     { parameters: {}, name: 'Cold: logged only', type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [980, 380] },
     gmail('Waitlist email', [980, 540],
       `=We are coming to {{ $json.city }}`,
-      `=Hi ${first},\n\nWe are not in {{ $json.city }} yet, but you are on our waitlist. We will email you as soon as we launch there.\n\nTeam ${BRAND}`)
+      `=Hi ${first},\n\nWe are not in {{ $json.city }} yet, but you are on our waitlist. We will email you as soon as we launch there.\n\nTeam ${BRAND}`),
+
+    // Scraper: every 6 hours, read a listings page you are allowed to scrape, add new leads to the CRM sheet.
+    { parameters: { rule: { interval: [{ field: 'hours', hoursInterval: 6 }] } },
+      name: 'Every 6 hours', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2, position: [0, 900] },
+    ...scrapeNodes('prod', 900, setNode('Pick source page', [240, 900], [
+      ['url', 'PASTE_A_PAGE_YOU_ARE_ALLOWED_TO_SCRAPE'],
+      ['source_name', 'Partner listings']
+    ])),
+    code('Skip already seen', `// Remembers listing IDs between runs so each listing is added and alerted only once.
+const store = $getWorkflowStaticData('global');
+store.seen_keys = store.seen_keys || [];
+const seen = new Set(store.seen_keys);
+const fresh = $input.all().filter(i => !seen.has(i.json.lead_key));
+fresh.forEach(i => seen.add(i.json.lead_key));
+store.seen_keys = [...seen].slice(-5000);
+return fresh;`, [1680, 900]),
+    code('Clean & score lead (scraped)', scoreCode, [1920, 900]),
+    { parameters: {
+        operation: 'appendOrUpdate',
+        documentId: { __rl: true, mode: 'url', value: 'PASTE_YOUR_GOOGLE_SHEET_URL' },
+        sheetName: { __rl: true, mode: 'name', value: 'Leads' },
+        columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: ['lead_key'], schema: [] },
+        options: {} },
+      name: 'Add or update in CRM sheet', type: 'n8n-nodes-base.googleSheets', typeVersion: 4.5, position: [2160, 900] },
+    switchNode('Categorize lead', [2400, 900]),
+    { parameters: {
+        select: 'channel',
+        channelId: { __rl: true, mode: 'name', value: '#hot-leads' },
+        text: "=:mag: *Hot {{ $json.lead_type === 'landlord' ? 'owner' : 'tenant' }} lead found on {{ $json.source.replace('Scraped: ', '') }}* (score {{ $json.score }})\n*{{ $json.name }}*, {{ $json.phone }}\n{{ $json.locality }}, {{ $json.city }}\nWhy: {{ $json.score_reasons }}\nListing: {{ $json.source_url }}\nAdded to the CRM sheet. Please review and call today.",
+        otherOptions: {} },
+      name: 'Alert sales: hot scraped lead', type: 'n8n-nodes-base.slack', typeVersion: 2.2, position: [2660, 760] },
+    { parameters: {}, name: 'Kept in CRM sheet', type: 'n8n-nodes-base.noOp', typeVersion: 1, position: [2660, 1000] }
   ],
   connections: {
     'New lead (form / ads)': { main: [[{ node: 'Clean & score lead', type: 'main', index: 0 }]] },
@@ -216,7 +360,19 @@ const prod = finish({
       [{ node: 'Cold: logged only', type: 'main', index: 0 }],
       [{ node: 'Waitlist email', type: 'main', index: 0 }]
     ] },
-    'Alert sales on Slack': { main: [[{ node: 'Instant reply (hot)', type: 'main', index: 0 }]] }
+    'Alert sales on Slack': { main: [[{ node: 'Instant reply (hot)', type: 'main', index: 0 }]] },
+    'Every 6 hours': link('Pick source page'),
+    ...scrapeLinks,
+    'Map to lead': link('Skip already seen'),
+    'Skip already seen': link('Clean & score lead (scraped)'),
+    'Clean & score lead (scraped)': link('Add or update in CRM sheet'),
+    'Add or update in CRM sheet': link('Categorize lead'),
+    'Categorize lead': { main: [
+      [{ node: 'Alert sales: hot scraped lead', type: 'main', index: 0 }],
+      [{ node: 'Kept in CRM sheet', type: 'main', index: 0 }],
+      [{ node: 'Kept in CRM sheet', type: 'main', index: 0 }],
+      [{ node: 'Kept in CRM sheet', type: 'main', index: 0 }]
+    ] }
   },
   pinData: {}, settings: { executionOrder: 'v1' }, active: false
 }, 'b40d0000');

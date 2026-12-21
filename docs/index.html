@@ -90,6 +90,19 @@
   dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; width: min(440px, 92vw); }
   dialog::backdrop { background: rgba(0,0,0,.3); }
   .row-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+  .scrape { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  .scrape-title { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+  .scrape-row { display: flex; gap: 10px; margin-bottom: 6px; }
+  .scrape-row input { margin-top: 0; flex: 1; min-width: 0; }
+  .scrape-row .primary { width: auto; padding: 10px 18px; white-space: nowrap; }
+  .scrape-msg { font-size: 14px; margin-top: 8px; min-height: 0; }
+  .scrape-msg.ok { color: var(--ok); } .scrape-msg.err { color: var(--err); }
+  .scrape a { color: var(--accent); }
+  .dash-head { gap: 12px; flex-wrap: wrap; }
+  .filters { display: flex; gap: 6px; margin-right: auto; margin-left: 8px; }
+  .fchip { border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 4px 11px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--muted); }
+  .fchip.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  .src { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--wait-bg); color: var(--wait); margin-left: 4px; vertical-align: 1px; }
   footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 0 20px 30px; }
 </style>
 </head>
@@ -184,8 +197,20 @@
 
   <section class="card">
     <div class="banner" id="banner"></div>
+    <div class="scrape">
+      <div class="scrape-title"><strong>Find leads on another website</strong><span class="small">n8n reads the page, pulls out each listing, skips ones already in the CRM, then scores and categorizes the rest.</span></div>
+      <div class="scrape-row">
+        <input id="scrapeUrl" aria-label="Page to scrape">
+        <button class="primary" id="scrapeBtn" type="button">Scrape now</button>
+      </div>
+      <div class="small"><a id="scrapeOpen" target="_blank" rel="noopener">Open this page</a> · Only scrape pages whose owners allow it.</div>
+      <div class="scrape-msg" id="scrapeMsg"></div>
+    </div>
     <div class="dash-head">
-      <h2>Live sales dashboard</h2>
+      <h2>CRM · live leads</h2>
+      <div class="filters" id="filters">
+        <button class="fchip on" data-f="all">All</button><button class="fchip" data-f="form">Form</button><button class="fchip" data-f="scraped">Scraped</button>
+      </div>
       <button class="ghost" id="resetBtn">Reset demo data</button>
     </div>
     <div class="tiles">
@@ -221,6 +246,8 @@ const form = $('form');
 let leadType = 'tenant';
 let knownIds = new Set();
 let firstLoad = true;
+let lastLeads = [];
+let filter = 'all';
 
 const inDays = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -327,22 +354,69 @@ async function loadLeads() {
     setConn(true);
     $('cTotal').textContent = d.total; $('cHot').textContent = d.counts.hot || 0; $('cWarm').textContent = d.counts.warm || 0;
     $('cCold').textContent = d.counts.cold || 0; $('cWait').textContent = d.counts.waitlist || 0;
-    if (!d.leads.length) { $('rows').innerHTML = '<tr><td colspan="6" class="empty">No leads yet. Submit the form or use a quick fill.</td></tr>'; knownIds = new Set(); return; }
-    $('rows').innerHTML = d.leads.slice(0, 50).map(l => {
+    lastLeads = d.leads;
+    renderRows();
+  } catch (e) { setConn(false, e.message); }
+}
+
+const isScraped = l => String(l.source || '').startsWith('Scraped');
+function renderRows() {
+  const d = { leads: lastLeads.filter(l => filter === 'all' || (filter === 'scraped') === isScraped(l)) };
+  {
+    if (!d.leads.length) {
+      $('rows').innerHTML = `<tr><td colspan="6" class="empty">${lastLeads.length ? 'No leads match this filter.' : 'No leads yet. Submit the form, use a quick fill, or scrape a page.'}</td></tr>`;
+      if (!lastLeads.length) knownIds = new Set();
+      return;
+    }
+    $('rows').innerHTML = d.leads.slice(0, 60).map(l => {
       const isNew = !firstLoad && !knownIds.has(l.id);
       const want = l.lead_type === 'tenant' ? `Tenant · ${money(l.budget)}/mo` : `Owner · ${l.bhk} BHK`;
       return `<tr class="${isNew ? 'new' : ''}">
-        <td><strong>${esc(l.name)}</strong><div class="small">${esc(l.source)} · ${new Date(l.received_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div></td>
+        <td><strong>${esc(l.name)}</strong>${isScraped(l) ? '<span class="src">Scraped</span>' : ''}<div class="small">${esc(String(l.source).replace('Scraped: ', 'From '))} · ${new Date(l.received_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div></td>
         <td>${esc(want)}</td>
         <td>${esc(l.locality)}<div class="small">${esc(l.city)}</div></td>
         <td class="num">${l.score}</td>
         <td><span class="badge t-${l.tier}">${l.tier}</span></td>
         <td class="small">${esc(l.status)}</td></tr>`;
     }).join('');
-    knownIds = new Set(d.leads.map(l => l.id));
-    firstLoad = false;
-  } catch (e) { setConn(false, e.message); }
+  }
+  lastLeads.forEach(l => knownIds.add(l.id));
+  firstLoad = false;
 }
+
+document.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll('.fchip').forEach(x => x.classList.toggle('on', x === b));
+  renderRows();
+});
+
+const PAGES_LISTINGS = 'https://karunesh3770.github.io/rental-lead-gen-n8n-demo/listings/';
+$('scrapeUrl').value = location.protocol.startsWith('http') ? new URL('listings/', location.href).href : PAGES_LISTINGS;
+const syncOpen = () => { $('scrapeOpen').href = $('scrapeUrl').value; };
+$('scrapeUrl').addEventListener('input', () => { syncOpen(); $('scrapeMsg').textContent = ''; });
+syncOpen();
+
+$('scrapeBtn').onclick = async () => {
+  const url = $('scrapeUrl').value.trim();
+  const msg = $('scrapeMsg');
+  if (!/^https?:\/\/\S+$/.test(url)) { msg.className = 'scrape-msg err'; msg.textContent = 'Enter a full page address starting with http:// or https://'; return; }
+  $('scrapeBtn').disabled = true; $('scrapeBtn').textContent = 'Scraping…';
+  msg.className = 'scrape-msg'; msg.textContent = 'n8n is reading the page…';
+  try {
+    const res = await fetch(api('scrape'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    if (!res.ok) throw new Error('n8n answered ' + res.status);
+    const out = await res.json();
+    msg.className = 'scrape-msg ok';
+    msg.textContent = out.new
+      ? `Found ${out.found} listings on ${out.source}. ${out.new} new, now scored and added to the CRM.`
+      : `Found ${out.found} listings on ${out.source}. All of them are already in the CRM, so nothing was added.`;
+    filter = 'all'; document.querySelectorAll('.fchip').forEach(x => x.classList.toggle('on', x.dataset.f === 'all'));
+    setTimeout(loadLeads, 600); setTimeout(loadLeads, 1800);
+  } catch (e) {
+    msg.className = 'scrape-msg err';
+    msg.textContent = 'Scraping failed. Check the page address is reachable from n8n and lists items the scraper understands.';
+  } finally { $('scrapeBtn').disabled = false; $('scrapeBtn').textContent = 'Scrape now'; }
+};
 
 $('resetBtn').onclick = async () => {
   if (!confirm('Clear all demo leads from n8n?')) return;

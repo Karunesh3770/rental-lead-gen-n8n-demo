@@ -1,14 +1,33 @@
 # Rental lead automation with n8n (demo)
 
-An end-to-end lead generation demo for a furnished-rental business: tenants looking for a home, and property owners who want their home managed. Every lead is scored, routed and acted on by an [n8n](https://n8n.io) workflow in under a second.
+An end-to-end lead generation demo for a furnished-rental business: tenants looking for a home, and property owners who want their home managed. Leads come in two ways: from the website form, and from a listings website that n8n scrapes. An [n8n](https://n8n.io) workflow scores and categorizes each lead and adds it to the CRM.
 
-**HavenStay is a made-up brand. All sample data is fictional.**
+**HavenStay and RentBoard are made-up brands. All sample data is fictional.**
 
-| Lead form and result | Live sales dashboard |
+| Lead form and result | Scraped leads in the CRM |
 |---|---|
-| ![Result card](docs/images/result.jpg) | ![Dashboard](docs/images/dashboard.jpg) |
+| ![Result card](docs/images/result.jpg) | ![Scraping](docs/images/scrape.jpg) |
 
-## What it does
+## Leads scraped from another website
+
+1. On the demo page, **Find leads on another website** holds a page address. By default it's the sample listings site in [`docs/listings/`](docs/listings/index.html).
+2. **Scrape now** asks n8n to:
+   - **Fetch listings page:** download the page.
+   - **Find listing cards:** pull out every `.listing` block.
+   - **Read listing fields:** read each card's ID, type, city, locality, price, BHK, timing, name, phone and email.
+   - **Map to lead:** owner posts become *landlord* leads, "looking for home" posts become *tenant* leads, and "in 20 days" becomes a real date.
+   - **Skip duplicates:** drop listings already in the CRM (same listing ID or phone).
+   - **Clean & score → Categorize:** use the same scoring as the form, sorting leads into hot, warm, cold or waitlist.
+   - **Add to CRM:** save the lead with its category and next step.
+3. The page shows "Found 12 listings, 12 new". Scraping again shows "0 new" because of duplicate checking. Use the **Form / Scraped** filters to show each kind.
+
+Scraped leads get **no automatic emails**: the people on those listings never contacted you. Hot ones go to sales for a personal call.
+
+In the production workflow, the same steps run **every 6 hours** and write to a Google Sheet CRM, with a Slack alert for each new hot lead.
+
+> **Only scrape pages you are allowed to.** Most property portals (NoBroker, 99acres, MagicBricks, Housing.com) and social networks ban scraping in their terms, and copying people's contact details without consent can break data-protection law (India's DPDP Act 2023). Use your own listing pages, partner feeds you have an agreement for, or sites whose terms and `robots.txt` allow it. For a different page layout, change the CSS selectors in **Find listing cards** and **Read listing fields**.
+
+## What it does (form leads)
 
 1. A visitor fills in the form, as a tenant or as a property owner.
 2. n8n receives the lead through a webhook.
@@ -38,8 +57,8 @@ An end-to-end lead generation demo for a furnished-rental business: tenants look
 
 | File | Use it for | Needs accounts? |
 |---|---|---|
-| `workflows/demo-lead-gen.json` | Demos. Actions are simulated, and leads are kept inside n8n. | No |
-| `workflows/production-lead-gen.json` | Real use. Logs to Google Sheets, alerts on Slack, emails through Gmail. | Yes |
+| `workflows/demo-lead-gen.json` | Demos. Form and scraper paths; actions are simulated, and leads are kept inside n8n. | No |
+| `workflows/production-lead-gen.json` | Real use. Form leads plus a scraper every 6 hours; Google Sheets CRM, Slack alerts, Gmail replies to form leads. | Yes |
 
 Both use the same scoring code. To change the rules, messages or cities, edit `scripts/build-workflows.js`, run `node scripts/build-workflows.js`, and import the files again.
 
@@ -66,8 +85,9 @@ The script imports both workflows, turns on the demo one, and keeps all n8n data
 
 1. Click **Reset demo data** so the dashboard starts empty.
 2. Use the **Quick fill** buttons: *Hot tenant*, *Warm tenant*, *Cold tenant*, *Hot owner*, *Other city*. Submit each one and talk through the score and the actions.
-3. Switch to the n8n editor, open the demo workflow, and click **Executions** to show the run that just happened, node by node.
-4. Show `production-lead-gen.json` to explain how the simulated actions become real Slack, Gmail and Google Sheets steps.
+3. Open the sample listings site with **Open this page**, then click **Scrape now**. Twelve leads appear in the CRM, already categorized. Click **Scrape now** again to show that duplicates are skipped.
+4. Switch to the n8n editor, open the demo workflow, and click **Executions** to show the run that just happened, node by node.
+5. Show `production-lead-gen.json` to explain how the simulated actions become real Slack, Gmail and Google Sheets steps, and how the scraper runs every 6 hours.
 
 ## Hosted page
 
